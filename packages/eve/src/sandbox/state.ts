@@ -40,7 +40,7 @@ export function isRetiredSandboxSessionState(state: SandboxSessionState): boolea
   return state.providerName === undefined || state.providerName === "microsandbox";
 }
 
-type SandboxSessionStateAdopter = (
+export type SandboxSessionStateAdopter = (
   state: SandboxSessionState,
 ) => SandboxPreparedArtifact | undefined;
 
