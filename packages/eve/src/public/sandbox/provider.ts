@@ -18,3 +18,9 @@ export type { SandboxDeleteOptions, SandboxProviderFiles } from "#shared/sandbox
 export { SANDBOX_AGENT_ENV } from "#execution/sandbox/session.js";
 export { SandboxSessionGoneError } from "#shared/sandbox-session-gone-error.js";
 export { SandboxTemplateNotProvisionedError } from "#shared/sandbox-template-error.js";
+export {
+  resolvePersistedSandboxSessionState,
+  withAdoptedSandboxSessionStates,
+  type SandboxSessionState,
+  type SandboxSessionStateAdopter,
+} from "#sandbox/state.js";
