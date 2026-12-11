@@ -9,6 +9,7 @@ import type { DynamicContext } from "#dynamic/definition.js";
 import type { CatalogSkill } from "#execution/catalog/skills.js";
 import type { WrittenEvent } from "#execution/publish-session-events.js";
 import { type Announcement, announcementDigest } from "#harness/announcements.js";
+import { isTurnCancellation, throwIfTurnAborted } from "#harness/turn-cancellation.js";
 import { withUsageInEffect } from "#harness/usage-sink.js";
 import { createLogger } from "#context/logging.js";
 import { toErrorMessage } from "#shared/errors.js";
@@ -332,6 +333,7 @@ export function cachedSlot(
     }
     const started = Date.now();
     const signal = run.where.signal ?? neverAborted;
+    throwIfTurnAborted(signal);
     const history = run.where.history;
     const memos = openMemos({
       abortSignal: signal,
@@ -384,6 +386,8 @@ export function cachedSlot(
       result = (await fn(evalCtx, previous?.value)) ?? { value: null };
     } catch (error) {
       mergeMemos(ctx, spec.id, memos.used());
+      throwIfTurnAborted(signal);
+      if (isTurnCancellation(error)) throw error;
       if (mode === "evaluate") {
         log.error(`Dynamic value "${spec.label}" failed; the turn fails.`, {
           error: toErrorMessage(error),

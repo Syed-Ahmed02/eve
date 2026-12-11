@@ -38,8 +38,10 @@ import { defineTool } from "#tools/definition.js";
 import { runApprovedCalls } from "#execution/hitl/approved-calls.js";
 import { takeTurnFailure } from "#compiler/stack/intents.js";
 import { announcedNext, dynamicTools } from "#testing/definition-session.js";
+import { isTurnCancellation, TurnCancelledError } from "#harness/turn-cancellation.js";
 import {
   MEMOS_CAP,
+  cachedSlot,
   forgetSessionLive,
   memoBytes,
   readDefinitionsState,
@@ -959,6 +961,44 @@ describe("runEffects", () => {
       await commit(ignored, { written: written(2) });
       expect(readDefinitionsState(ignored).sessionEnd).toBeUndefined();
       expect(takeTurnFailure(ignored)).toContain("boom");
+    });
+
+    it("rethrows turn cancellation without logging an error or wrapping in DefinitionFailedError", async () => {
+      const { records } = captureLogRecords();
+      const ctx = session(noTools);
+      const controller = new AbortController();
+      const pending = cachedSlot(
+        { container: ctx, mode: "write", where: { signal: controller.signal } },
+        { id: "memory:core:recall", label: "memory/core.ts" },
+        ({ abortSignal }) =>
+          new Promise((_resolve, reject) => {
+            abortSignal.addEventListener("abort", () => reject(abortSignal.reason), {
+              once: true,
+            });
+          }),
+      );
+      controller.abort(new TurnCancelledError());
+
+      const error = await pending.catch((err: unknown) => err);
+      expect(isTurnCancellation(error)).toBe(true);
+      expect(error).not.toBeInstanceOf(DefinitionFailedError);
+      expect(records.filter((record) => record.level === "error")).toEqual([]);
+
+      let evaluated = false;
+      const alreadyAborted = new AbortController();
+      alreadyAborted.abort(new TurnCancelledError());
+      const skipped = await cachedSlot(
+        { container: ctx, mode: "write", where: { signal: alreadyAborted.signal } },
+        { id: "memory:notebook:recall", label: "memory/notebook.ts" },
+        async () => {
+          evaluated = true;
+          return { value: "ok" };
+        },
+      ).catch((err: unknown) => err);
+
+      expect(isTurnCancellation(skipped)).toBe(true);
+      expect(evaluated).toBe(false);
+      expect(records.filter((record) => record.level === "error")).toEqual([]);
     });
   });
 });
